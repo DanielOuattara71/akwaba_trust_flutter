@@ -1,0 +1,56 @@
+# Fichiers à ignorer pour Git
+
+# Dépendances Flutter
+.dart_tool/
+.packages
+.pub-cache/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# Environnement
+.env
+.env.local
+.env.production
+
+# Logs
+*.log
+logs/
+
+# Base de données
+*.db
+*.sqlite
+*.sqlite3
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Système
+.DS_Store
+Thumbs.db
+
+# Build
+build/
+dist/
+*.apk
+*.ipa
+
+# Documentation
+docs/_build/
+
+# Backend
+uploads/
+media/
+static/
