@@ -5,7 +5,7 @@ from ..database import get_db
 from ..services.token_service import TokenService
 from ..schemas import TokenTransactionResponse, APIResponse
 from .auth import get_current_user
-from ..models import User
+from ..models import User, UserRole
 
 router = APIRouter(prefix="/tokens", tags=["tokens"])
 
@@ -74,7 +74,7 @@ async def earn_tokens(
     current_user: User = Depends(get_current_user)
 ):
     """Gagner des tokens (admin uniquement)"""
-    if current_user.role != "admin":
+    if current_user.role != UserRole.ADMIN:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only admins can award tokens"

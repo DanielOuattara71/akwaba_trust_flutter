@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import '../services/auth_service.dart';
+import '../models/destination_models.dart';
 
 // ─────────────────────────────────────────────
 // APP BAR
@@ -12,6 +14,7 @@ class AkwabaAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    final userName = AuthService().currentUser?.full_name.split(' ').first ?? 'Voyageur';
     return Container(
       color: AppColors.background,
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
@@ -72,7 +75,30 @@ class AkwabaAppBar extends StatelessWidget implements PreferredSizeWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text('AKWABA TRUST', style: AppTextStyles.appBarSubtitle),
-                  Text('Bonjour, Alex', style: AppTextStyles.appBarTitle),
+                  Row(
+                    children: [
+                      Image.asset(
+                        'assets/images/nexum_logo.png',
+                        width: 20,
+                        height: 20,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const Icon(
+                          Icons.auto_awesome_rounded,
+                          size: 17,
+                          color: AppColors.accent,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Bonjour, $userName',
+                          style: AppTextStyles.appBarTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -163,7 +189,7 @@ class SectionHeader extends StatelessWidget {
 // AI RECOMMENDED HORIZONTAL CARD
 // ─────────────────────────────────────────────
 class AiRecommendedCard extends StatelessWidget {
-  final dynamic destination; // Changer en dynamic pour accepter les deux types
+  final Destination destination;
   final VoidCallback? onTap;
 
   const AiRecommendedCard({
@@ -173,18 +199,34 @@ class AiRecommendedCard extends StatelessWidget {
   });
 
   Color get _categoryColor {
-    switch (destination['category']) {
-      case 'historical_gem':
+    switch (destination.category) {
+      case 'historical':
         return AppColors.historicalGem;
-      case 'natural_wonder':
+      case 'natural':
         return AppColors.naturalWonder;
+      case 'artisanal':
+        return AppColors.artisanExperience;
       default:
         return AppColors.culturalHeritage;
     }
   }
 
+  String get _categoryLabel {
+    switch (destination.category) {
+      case 'historical':
+        return 'Historical Gem';
+      case 'natural':
+        return 'Natural Wonder';
+      case 'artisanal':
+        return 'Artisan Experience';
+      default:
+        return 'Cultural Heritage';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final imageUrl = _resolveDestinationImageUrl(destination);
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -209,10 +251,14 @@ class AiRecommendedCard extends StatelessWidget {
                 width: double.infinity,
                 height: double.infinity,
                 child: Image.network(
-                  destination['image_url'] ?? 'assets/images/placeholder.jpg',
+                  imageUrl,
                   fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Container(
-                    color: AppColors.accent.withValues(alpha: 0.3),
+                  errorBuilder: (_, __, ___) => Image.network(
+                    _fallbackImageByCategory(destination.category),
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      color: AppColors.accent.withValues(alpha: 0.3),
+                    ),
                   ),
                 ),
               ),
@@ -232,12 +278,11 @@ class AiRecommendedCard extends StatelessWidget {
                 ),
               ),
               // Loved badge
-              if (destination.lovedPercent > 0)
-                Positioned(
-                  top: 16,
-                  right: 16,
-                  child: _LovedBadge(percent: destination.lovedPercent),
-                ),
+              Positioned(
+                top: 16,
+                right: 16,
+                child: _LovedBadge(percent: ((destination.rating * 20).round()).clamp(60, 99)),
+              ),
               // Bottom content
               Positioned(
                 bottom: 0,
@@ -257,13 +302,13 @@ class AiRecommendedCard extends StatelessWidget {
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
-                          destination.categoryLabel,
+                          _categoryLabel,
                           style: AppTextStyles.cardSubtitle,
                         ),
                       ),
                       const SizedBox(height: 6),
                       // Destination name
-                      Text(destination.name, style: AppTextStyles.cardTitle),
+                      Text(destination.title, style: AppTextStyles.cardTitle),
                       const SizedBox(height: 8),
                       // Meta info row
                       Row(
@@ -277,7 +322,7 @@ class AiRecommendedCard extends StatelessWidget {
                           const Icon(Icons.access_time_rounded,
                               color: Colors.white70, size: 13),
                           const SizedBox(width: 3),
-                          Text(destination.travelTime,
+                          Text(destination.visit_duration ?? '2 hours',
                               style: AppTextStyles.cardMeta),
                         ],
                       ),
@@ -332,7 +377,7 @@ class _LovedBadge extends StatelessWidget {
 // TRENDING GEM LIST TILE
 // ─────────────────────────────────────────────
 class TrendingGemListTile extends StatelessWidget {
-  final dynamic destination; // Changer en dynamic pour accepter les deux types
+  final Destination destination;
   final VoidCallback? onTap;
 
   const TrendingGemListTile({
@@ -342,18 +387,34 @@ class TrendingGemListTile extends StatelessWidget {
   });
 
   Color get _categoryColor {
-    switch (destination['category']) {
-      case 'cultural_heritage':
+    switch (destination.category) {
+      case 'cultural':
         return AppColors.culturalHeritage;
-      case 'artisan_experience':
+      case 'artisanal':
         return AppColors.artisanExperience;
+      case 'natural':
+        return AppColors.naturalWonder;
       default:
         return AppColors.historicalGem;
     }
   }
 
+  String get _categoryLabel {
+    switch (destination.category) {
+      case 'historical':
+        return 'Historical';
+      case 'natural':
+        return 'Natural';
+      case 'artisanal':
+        return 'Artisanal';
+      default:
+        return 'Cultural';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final imageUrl = _resolveDestinationImageUrl(destination);
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -379,10 +440,14 @@ class TrendingGemListTile extends StatelessWidget {
                 width: 80,
                 height: 80,
                 child: Image.network(
-                  destination['image_url'] ?? 'assets/images/placeholder.jpg',
+                  imageUrl,
                   fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Container(
-                    color: AppColors.accent.withValues(alpha: 0.2),
+                  errorBuilder: (_, __, ___) => Image.network(
+                    _fallbackImageByCategory(destination.category),
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      color: AppColors.accent.withValues(alpha: 0.2),
+                    ),
                   ),
                 ),
               ),
@@ -393,9 +458,9 @@ class TrendingGemListTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(destination.name, style: AppTextStyles.listTileTitle),
+                  Text(destination.title, style: AppTextStyles.listTileTitle),
                   const SizedBox(height: 3),
-                  Text(destination.categoryLabel,
+                  Text(_categoryLabel,
                       style: AppTextStyles.listTileCategory.copyWith(
                         color: _categoryColor,
                       )),
@@ -434,6 +499,27 @@ class TrendingGemListTile extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+String _resolveDestinationImageUrl(Destination destination) {
+  final raw = destination.image_url?.trim() ?? '';
+  if (raw.startsWith('http://') || raw.startsWith('https://')) {
+    return raw;
+  }
+  return _fallbackImageByCategory(destination.category);
+}
+
+String _fallbackImageByCategory(String category) {
+  switch (category.toLowerCase()) {
+    case 'historical':
+      return 'https://images.unsplash.com/photo-1575908539614-ff89490f4a78?auto=format&fit=crop&w=1200&q=80';
+    case 'natural':
+      return 'https://images.unsplash.com/photo-1472396961693-142e6e269027?auto=format&fit=crop&w=1200&q=80';
+    case 'artisanal':
+      return 'https://images.unsplash.com/photo-1459908676235-d5f02a50184b?auto=format&fit=crop&w=1200&q=80';
+    default:
+      return 'https://images.unsplash.com/photo-1543353071-10c8ba85a904?auto=format&fit=crop&w=1200&q=80';
   }
 }
 
@@ -487,7 +573,7 @@ class LiveVisitorPulseCard extends StatelessWidget {
                 color: const Color(0xFFE8EFE8),
                 image: const DecorationImage(
                   image: NetworkImage(
-                    'https://maps.googleapis.com/maps/api/staticmap?center=12.3547,1.5584&zoom=7&size=300x200&maptype=roadmap&key=DEMO',
+                    'https://images.unsplash.com/photo-1524661135-423995f22d0b?auto=format&fit=crop&w=900&q=80',
                   ),
                   fit: BoxFit.cover,
                   opacity: 0.4,

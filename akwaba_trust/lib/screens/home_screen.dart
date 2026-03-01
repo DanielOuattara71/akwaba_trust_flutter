@@ -13,9 +13,9 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  Future<List<Destination>> _getDestinations() async {
+  Future<List<Destination>> _getAiRecommendations() async {
     try {
-      final response = await ApiService().getDestinations();
+      final response = await ApiService().getAiRecommendations(limit: 10);
       if (response.statusCode == 200) {
         final paginatedResponse = PaginatedDestinations.fromJson(response.data);
         return paginatedResponse.items;
@@ -27,6 +27,20 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<List<Destination>> _getTrendingHiddenGems() async {
+    try {
+      final response = await ApiService().getTrendingHiddenGems(limit: 10);
+      if (response.statusCode == 200) {
+        final items = List<Map<String, dynamic>>.from(response.data['items'] ?? []);
+        return items.map((json) => Destination.fromJson(json)).toList();
+      }
+      return [];
+    } catch (e) {
+      print('Error loading trending gems: $e');
+      return [];
+    }
+  }
+
   Future<Map<String, dynamic>> _getLivePulseData() async {
     try {
       final response = await ApiService().getLivePulse();
@@ -34,22 +48,14 @@ class _HomeScreenState extends State<HomeScreen> {
         return response.data;
       }
       return {
-        'activeExplorers': 1240,
-        'recentUserAvatars': [
-          'https://i.pravatar.cc/40?img=1',
-          'https://i.pravatar.cc/40?img=2',
-          'https://i.pravatar.cc/40?img=3',
-        ],
+        'activeExplorers': 0,
+        'recentUserAvatars': <String>[],
       };
     } catch (e) {
       print('Error loading live pulse: $e');
       return {
-        'activeExplorers': 1240,
-        'recentUserAvatars': [
-          'https://i.pravatar.cc/40?img=1',
-          'https://i.pravatar.cc/40?img=2',
-          'https://i.pravatar.cc/40?img=3',
-        ],
+        'activeExplorers': 0,
+        'recentUserAvatars': <String>[],
       };
     }
   }
@@ -76,7 +82,7 @@ class _HomeScreenState extends State<HomeScreen> {
           SizedBox(
             height: 340,
             child: FutureBuilder<List<Destination>>(
-              future: _getDestinations(),
+              future: _getAiRecommendations(),
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
@@ -103,8 +109,20 @@ class _HomeScreenState extends State<HomeScreen> {
                     return AiRecommendedCard(
                       destination: snapshot.data![index],
                       onTap: () {
+                        ApiService().trackAiEvent(
+                          entityType: 'destination',
+                          entityId: snapshot.data![index].id,
+                          eventType: 'click',
+                        );
                         // Navigate to artifact detail
-                        Navigator.pushNamed(context, '/artifact_detail');
+                        Navigator.pushNamed(
+                          context,
+                          '/artifact_detail',
+                          arguments: {
+                            'destinationId': snapshot.data![index].id,
+                            'destination': snapshot.data![index].toJson(),
+                          },
+                        );
                       },
                     );
                   },
@@ -124,8 +142,8 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 12),
 
           // List of trending gems
-          FutureBuilder<List<dynamic>>(
-            future: _getDestinations(),
+          FutureBuilder<List<Destination>>(
+            future: _getTrendingHiddenGems(),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const Center(child: CircularProgressIndicator());
@@ -148,7 +166,19 @@ class _HomeScreenState extends State<HomeScreen> {
                   (destination) => TrendingGemListTile(
                     destination: destination,
                     onTap: () {
-                      Navigator.pushNamed(context, '/artifact_detail');
+                      ApiService().trackAiEvent(
+                        entityType: 'destination',
+                        entityId: destination.id,
+                        eventType: 'click',
+                      );
+                      Navigator.pushNamed(
+                        context,
+                        '/artifact_detail',
+                        arguments: {
+                          'destinationId': destination.id,
+                          'destination': destination.toJson(),
+                        },
+                      );
                     },
                   ),
                 ).toList(),

@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:typed_data';
 
 class ApiService {
   static final ApiService _instance = ApiService._internal();
@@ -8,6 +9,7 @@ class ApiService {
 
   late Dio _dio;
   static const String _baseUrl = 'http://localhost:8000/api/v1';
+  static const String _publicBaseUrl = 'http://localhost:8000';
   
   String? _token;
 
@@ -89,13 +91,22 @@ class ApiService {
     }
   }
 
-  Future<Response> register(String email, String password, String fullName, String username) async {
+  Future<Response> register(
+    String email,
+    String password,
+    String fullName,
+    String username, {
+    String role = 'tourist',
+    String? phone,
+  }) async {
     try {
       final response = await _dio.post('/auth/register', data: {
         'email': email,
         'password': password,
         'full_name': fullName,
         'username': username,
+        'role': role,
+        if (phone != null) 'phone': phone,
       });
       
       if (response.statusCode == 201) {
@@ -112,6 +123,36 @@ class ApiService {
   Future<Response> getCurrentUser() async {
     try {
       return await _dio.get('/auth/me');
+    } catch (e) {
+      throw _handleError(e);
+    }
+  }
+
+  Future<Response> updateProfile({
+    required String fullName,
+    required String username,
+    String? phone,
+    Uint8List? avatarBytes,
+    String? avatarFilename,
+  }) async {
+    try {
+      final map = <String, dynamic>{
+        'full_name': fullName,
+        'username': username,
+        if (phone != null) 'phone': phone,
+      };
+      if (avatarBytes != null && avatarBytes.isNotEmpty) {
+        map['avatar'] = MultipartFile.fromBytes(
+          avatarBytes,
+          filename: avatarFilename ?? 'avatar.jpg',
+        );
+      }
+      final formData = FormData.fromMap(map);
+      return await _dio.put(
+        '/auth/me',
+        data: formData,
+        options: Options(contentType: 'multipart/form-data'),
+      );
     } catch (e) {
       throw _handleError(e);
     }
@@ -164,6 +205,33 @@ class ApiService {
   Future<Response> getFeaturedDestinations({int limit = 10}) async {
     try {
       return await _dio.get('/destinations/featured', queryParameters: {'limit': limit});
+    } catch (e) {
+      throw _handleError(e);
+    }
+  }
+
+  Future<Response> getMyFavoriteDestinations({int skip = 0, int limit = 100}) async {
+    try {
+      return await _dio.get('/destinations/favorites/me', queryParameters: {
+        'skip': skip,
+        'limit': limit,
+      });
+    } catch (e) {
+      throw _handleError(e);
+    }
+  }
+
+  Future<Response> addDestinationToFavorites(int destinationId) async {
+    try {
+      return await _dio.post('/destinations/$destinationId/favorite');
+    } catch (e) {
+      throw _handleError(e);
+    }
+  }
+
+  Future<Response> removeDestinationFromFavorites(int destinationId) async {
+    try {
+      return await _dio.delete('/destinations/$destinationId/favorite');
     } catch (e) {
       throw _handleError(e);
     }
@@ -264,6 +332,115 @@ class ApiService {
     }
   }
 
+  Future<Response> getExploreArtisans() async {
+    try {
+      return await _dio.get('/artisans/map');
+    } catch (e) {
+      throw _handleError(e);
+    }
+  }
+
+  Future<Response> getVerificationPreview() async {
+    try {
+      return await _dio.get('/verification/preview');
+    } catch (e) {
+      throw _handleError(e);
+    }
+  }
+
+  Future<Response> scanAndVerifyArtwork({
+    required Uint8List imageBytes,
+    required String filename,
+  }) async {
+    try {
+      final formData = FormData.fromMap({
+        'file': MultipartFile.fromBytes(
+          imageBytes,
+          filename: filename,
+        ),
+      });
+      return await _dio.post(
+        '/verification/scan',
+        data: formData,
+        options: Options(
+          contentType: 'multipart/form-data',
+        ),
+      );
+    } catch (e) {
+      throw _handleError(e);
+    }
+  }
+
+  Future<Response> getFeaturedOralStory() async {
+    try {
+      return await _dio.get('/oral-story/featured');
+    } catch (e) {
+      throw _handleError(e);
+    }
+  }
+
+  Future<Response> saveUserInterests(List<String> interests) async {
+    try {
+      return await _dio.post('/ai/interests', data: {
+        'interests': interests,
+      });
+    } catch (e) {
+      throw _handleError(e);
+    }
+  }
+
+  Future<Response> getAiRecommendations({int limit = 10}) async {
+    try {
+      return await _dio.get('/ai/recommendations', queryParameters: {'limit': limit});
+    } catch (e) {
+      throw _handleError(e);
+    }
+  }
+
+  Future<Response> getTrendingHiddenGems({int limit = 10}) async {
+    try {
+      return await _dio.get('/ai/trending-hidden-gems', queryParameters: {'limit': limit});
+    } catch (e) {
+      throw _handleError(e);
+    }
+  }
+
+  Future<Response> trackAiEvent({
+    required String entityType,
+    required int entityId,
+    required String eventType,
+    double score = 1.0,
+    Map<String, dynamic>? metadata,
+  }) async {
+    try {
+      return await _dio.post('/ai/events', data: {
+        'entity_type': entityType,
+        'entity_id': entityId,
+        'event_type': eventType,
+        'score': score,
+        if (metadata != null) 'metadata': metadata,
+      });
+    } catch (e) {
+      throw _handleError(e);
+    }
+  }
+
+  Future<Response> getAiStory(int destinationId, {String lang = 'fr'}) async {
+    try {
+      return await _dio.get('/ai/story/$destinationId', queryParameters: {'lang': lang});
+    } catch (e) {
+      throw _handleError(e);
+    }
+  }
+
+  Future<Response> getVoiceNote(int destinationId, {String lang = 'fr'}) async {
+    try {
+      return await _dio.get('/ai/voice-note/$destinationId', queryParameters: {'lang': lang});
+    } catch (e) {
+      throw _handleError(e);
+    }
+  }
+
   Future<Response> spendTokens(double amount, String description, {int? relatedEntityId}) async {
     try {
       return await _dio.post('/tokens/spend', data: {
@@ -284,8 +461,12 @@ class ApiService {
         case DioExceptionType.receiveTimeout:
           return 'Server timeout. Please try again later.';
         case DioExceptionType.badResponse:
-          final message = error.response?.data?['detail'] ?? 'An error occurred';
-          return message;
+          final data = error.response?.data;
+          if (data is Map<String, dynamic>) {
+            final detail = data['detail'] ?? data['error']?['detail'];
+            return detail?.toString() ?? 'An error occurred';
+          }
+          return data?.toString() ?? 'An error occurred';
         case DioExceptionType.cancel:
           return 'Request was cancelled.';
         case DioExceptionType.unknown:
@@ -295,5 +476,13 @@ class ApiService {
       }
     }
     return 'An unexpected error occurred.';
+  }
+
+  static String resolvePublicUrl(String? rawUrl) {
+    final cleaned = rawUrl?.trim() ?? '';
+    if (cleaned.isEmpty) return '';
+    if (cleaned.startsWith('http://') || cleaned.startsWith('https://')) return cleaned;
+    if (cleaned.startsWith('/')) return '$_publicBaseUrl$cleaned';
+    return '$_publicBaseUrl/$cleaned';
   }
 }

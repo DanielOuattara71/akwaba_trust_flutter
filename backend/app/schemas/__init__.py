@@ -215,3 +215,15 @@ class APIResponse(BaseModel):
     success: bool
     message: str
     data: Optional[dict] = None
+
+
+class UserInterestsUpdate(BaseModel):
+    interests: List[str]
+
+
+class UserEventCreate(BaseModel):
+    entity_type: str
+    entity_id: int
+    event_type: str
+    score: float = 1.0
+    metadata: Optional[dict] = None

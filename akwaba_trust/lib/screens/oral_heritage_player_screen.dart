@@ -3,14 +3,15 @@ import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_theme.dart';
 
 import '../models/oral_story_model.dart';
+import '../services/api_service.dart';
 
 // ─────────────────────────────────────────────
 // OralHeritagePlayerScreen
 // ─────────────────────────────────────────────
 class OralHeritagePlayerScreen extends StatefulWidget {
-  final OralStoryModel story;
+  final OralStoryModel? story;
 
-  const OralHeritagePlayerScreen({super.key, required this.story});
+  const OralHeritagePlayerScreen({super.key, this.story});
 
   @override
   State<OralHeritagePlayerScreen> createState() =>
@@ -20,6 +21,7 @@ class OralHeritagePlayerScreen extends StatefulWidget {
 class _OralHeritagePlayerScreenState extends State<OralHeritagePlayerScreen>
     with SingleTickerProviderStateMixin {
   bool _isPlaying = false;
+  late Future<OralStoryModel> _storyFuture;
   late String _selectedLanguage;
   late Duration _position;
   late AnimationController _pulseController;
@@ -27,12 +29,34 @@ class _OralHeritagePlayerScreenState extends State<OralHeritagePlayerScreen>
   @override
   void initState() {
     super.initState();
-    _selectedLanguage = widget.story.selectedLanguage;
-    _position = widget.story.currentPosition;
+    _storyFuture = _loadStory();
+    _selectedLanguage = widget.story?.selectedLanguage ?? 'Français';
+    _position = widget.story?.currentPosition ?? Duration.zero;
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 2),
     )..repeat(reverse: true);
+  }
+
+  Future<OralStoryModel> _loadStory() async {
+    if (widget.story != null) {
+      return widget.story!;
+    }
+    final response = await ApiService().getFeaturedOralStory();
+    final data = Map<String, dynamic>.from(response.data);
+    return OralStoryModel(
+      id: data['id'] ?? 'story_1',
+      title: data['title'] ?? 'Oral Story',
+      storytellerName: data['storytellerName'] ?? 'Storyteller',
+      storytellerSubtitle: data['storytellerSubtitle'] ?? '',
+      storytellerImageUrl: data['storytellerImageUrl'] ?? '',
+      locationImageUrl: data['locationImageUrl'] ?? '',
+      totalDuration: Duration(seconds: data['totalDurationSeconds'] ?? 900),
+      currentPosition: Duration(seconds: data['currentPositionSeconds'] ?? 0),
+      tokenCost: ((data['tokenCost'] ?? 0) as num).toDouble(),
+      availableLanguages: List<String>.from(data['availableLanguages'] ?? const ['Français']),
+      selectedLanguage: data['selectedLanguage'] ?? 'Français',
+    );
   }
 
   @override
@@ -47,27 +71,40 @@ class _OralHeritagePlayerScreenState extends State<OralHeritagePlayerScreen>
     return '$m:$s';
   }
 
-  double get _progress =>
-      _position.inSeconds / widget.story.totalDuration.inSeconds;
+  double _progressFor(OralStoryModel story) =>
+      _position.inSeconds / story.totalDuration.inSeconds;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: _PlayerAppBar(),
-      body: Column(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              child: Column(
-                children: [
+      body: FutureBuilder<OralStoryModel>(
+        future: _storyFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final story = snapshot.data;
+          if (story == null) {
+            return const Center(child: Text('No story available'));
+          }
+          if (_selectedLanguage.isEmpty) {
+            _selectedLanguage = story.selectedLanguage;
+          }
+          return Column(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  child: Column(
+                    children: [
                   const SizedBox(height: 32),
 
                   // ── Storyteller Avatar ──
                   _StorytellerAvatar(
-                    imageUrl: widget.story.storytellerImageUrl,
-                    tokenCost: widget.story.tokenCost,
+                    imageUrl: story.storytellerImageUrl,
+                    tokenCost: story.tokenCost,
                     isPulsing: _isPlaying,
                     pulseController: _pulseController,
                   ),
@@ -78,7 +115,7 @@ class _OralHeritagePlayerScreenState extends State<OralHeritagePlayerScreen>
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 24),
                     child: Text(
-                      widget.story.title,
+                      story.title,
                       textAlign: TextAlign.center,
                       style: GoogleFonts.playfairDisplay(
                         fontSize: 26,
@@ -90,7 +127,7 @@ class _OralHeritagePlayerScreenState extends State<OralHeritagePlayerScreen>
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    widget.story.storytellerName,
+                    story.storytellerName,
                     style: GoogleFonts.dmSans(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
@@ -102,14 +139,14 @@ class _OralHeritagePlayerScreenState extends State<OralHeritagePlayerScreen>
 
                   // ── Progress bar ──
                   _ProgressBar(
-                    progress: _progress,
+                    progress: _progressFor(story),
                     currentLabel: _formatDuration(_position),
-                    totalLabel: _formatDuration(widget.story.totalDuration),
+                    totalLabel: _formatDuration(story.totalDuration),
                     onChanged: (value) {
                       setState(() {
                         _position = Duration(
                             seconds:
-                                (value * widget.story.totalDuration.inSeconds)
+                                (value * story.totalDuration.inSeconds)
                                     .round());
                       });
                     },
@@ -130,7 +167,7 @@ class _OralHeritagePlayerScreenState extends State<OralHeritagePlayerScreen>
                     onFastForward: () => setState(() {
                       _position = Duration(
                           seconds: (_position.inSeconds + 10)
-                              .clamp(0, widget.story.totalDuration.inSeconds));
+                              .clamp(0, story.totalDuration.inSeconds));
                     }),
                     onPrevious: () {},
                     onNext: () {},
@@ -140,7 +177,7 @@ class _OralHeritagePlayerScreenState extends State<OralHeritagePlayerScreen>
 
                   // ── Language selector ──
                   _LanguageSelector(
-                    languages: widget.story.availableLanguages,
+                    languages: story.availableLanguages,
                     selected: _selectedLanguage,
                     onSelect: (lang) =>
                         setState(() => _selectedLanguage = lang),
@@ -150,20 +187,22 @@ class _OralHeritagePlayerScreenState extends State<OralHeritagePlayerScreen>
 
                   // ── Storyteller info tile ──
                   _StorytellerInfoTile(
-                    name: widget.story.storytellerName,
-                    subtitle: widget.story.storytellerSubtitle,
-                    locationImageUrl: widget.story.locationImageUrl,
+                    name: story.storytellerName,
+                    subtitle: story.storytellerSubtitle,
+                    locationImageUrl: story.locationImageUrl,
                   ),
 
                   const SizedBox(height: 20),
-                ],
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ),
 
-          // ── Bottom Nav ──
-          _OralHeritageBottomNav(currentIndex: 2),
-        ],
+              // ── Bottom Nav ──
+              _OralHeritageBottomNav(currentIndex: 2),
+            ],
+          );
+        },
       ),
     );
   }
@@ -663,25 +702,4 @@ class _NavEntry {
   final IconData icon;
   final String label;
   const _NavEntry({required this.icon, required this.label});
-}
-
-// ─────────────────────────────────────────────
-// Mock data helper
-// ─────────────────────────────────────────────
-class OralStoryMockData {
-  static final weaversProphecy = OralStoryModel(
-    id: 'weavers_prophecy',
-    title: "The Weaver's Prophecy",
-    storytellerName: 'Elder Kouamé',
-    storytellerSubtitle: 'Weaver of Tales from Yamoussoukro',
-    storytellerImageUrl:
-        'https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?w=400',
-    locationImageUrl:
-        'https://images.unsplash.com/photo-1580502304784-8985b7eb7260?w=200',
-    totalDuration: const Duration(minutes: 4, seconds: 42),
-    currentPosition: const Duration(minutes: 1, seconds: 17),
-    tokenCost: 0.05,
-    availableLanguages: const ['Baoulé', 'Français', 'Anglais'],
-    selectedLanguage: 'Baoulé',
-  );
 }

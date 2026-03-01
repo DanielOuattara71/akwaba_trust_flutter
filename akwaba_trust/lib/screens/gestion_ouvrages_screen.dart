@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_theme.dart';
+import '../services/api_service.dart';
+import '../services/auth_service.dart';
 
 // ═══════════════════════════════════════════════════════════
 // MODELS
@@ -26,48 +28,51 @@ class OuvrageModel {
   });
 }
 
-// ─── Mock data ───────────────────────────────────────────
-class OuvragesMockData {
-  static const List<OuvrageModel> items = [
-    OuvrageModel(
-      id: 'talking_drum',
-      category: 'PERCUSSIONS',
-      name: 'Talking Drum (Tama)',
-      materials: 'Bois de vène, Peau de chèvre',
-      imageUrl:
-          'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=300',
-      certificationScore: 98,
-      isCertified: true,
-    ),
-    OuvrageModel(
-      id: 'pagne_kente',
-      category: 'TEXTILES',
-      name: 'Pagne Kente Royal',
-      materials: 'Soie et coton, motifs Adinkra',
-      imageUrl:
-          'https://images.unsplash.com/photo-1547036967-23d11aacaee0?w=300',
-      certificationScore: 92,
-      isCertified: false,
-    ),
-    OuvrageModel(
-      id: 'masque_baoule',
-      category: 'SCULPTURE',
-      name: 'Masque Baoulé Mblo',
-      materials: "Bois d'ébène, patine ancienne",
-      imageUrl:
-          'https://images.unsplash.com/photo-1571996514820-9b6b09f76e98?w=300',
-      certificationScore: 85,
-      isCertified: false,
-    ),
-  ];
-}
-
+// ─── API-backed data model for ouvrages ───────────────────
 // ═══════════════════════════════════════════════════════════
 // SCREEN 1 — GESTION DES OUVRAGES
 // ═══════════════════════════════════════════════════════════
 
-class GestionOuvragesScreen extends StatelessWidget {
+class GestionOuvragesScreen extends StatefulWidget {
   const GestionOuvragesScreen({super.key});
+
+  @override
+  State<GestionOuvragesScreen> createState() => _GestionOuvragesScreenState();
+}
+
+class _GestionOuvragesScreenState extends State<GestionOuvragesScreen> {
+  late Future<List<OuvrageModel>> _ouvragesFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _ouvragesFuture = _loadOuvrages();
+  }
+
+  Future<List<OuvrageModel>> _loadOuvrages() async {
+    try {
+      final user = AuthService().currentUser;
+      final response = user != null
+          ? await ApiService().getOeuvresByArtisan(user.id)
+          : await ApiService().getOeuvres();
+      final items = List<Map<String, dynamic>>.from(response.data['items'] ?? []);
+      return items
+          .map(
+            (o) => OuvrageModel(
+              id: o['id'].toString(),
+              category: (o['category'] ?? 'ARTISANAL').toString().toUpperCase(),
+              name: o['title'] ?? 'Ouvrage',
+              materials: o['materials'] ?? 'N/A',
+              imageUrl: o['image_url'] ?? '',
+              certificationScore: o['is_authentic'] == true ? 95 : 70,
+              isCertified: o['is_authentic'] == true,
+            ),
+          )
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -119,15 +124,34 @@ class GestionOuvragesScreen extends StatelessWidget {
                   const SizedBox(height: 24),
 
                   // ── List of ouvrages ──
-                  ...OuvragesMockData.items.map(
-                    (o) => Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: _OuvrageCard(
-                        ouvrage: o,
-                        onModifier: () {},
-                        onMore: () => _showMoreSheet(context, o),
-                      ),
-                    ),
+                  FutureBuilder<List<OuvrageModel>>(
+                    future: _ouvragesFuture,
+                    builder: (context, snapshot) {
+                      final ouvrages = snapshot.data ?? [];
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      if (ouvrages.isEmpty) {
+                        return Text(
+                          'Aucun ouvrage disponible',
+                          style: GoogleFonts.dmSans(color: AppColors.textMuted),
+                        );
+                      }
+                      return Column(
+                        children: ouvrages
+                            .map(
+                              (o) => Padding(
+                                padding: const EdgeInsets.only(bottom: 16),
+                                child: _OuvrageCard(
+                                  ouvrage: o,
+                                  onModifier: () {},
+                                  onMore: () => _showMoreSheet(context, o),
+                                ),
+                              ),
+                            )
+                            .toList(),
+                      );
+                    },
                   ),
                 ],
               ),

@@ -38,6 +38,10 @@ class AuthService extends ChangeNotifier {
     }
   }
 
+  Future<void> refreshCurrentUser() async {
+    await _loadCurrentUser();
+  }
+
   Future<bool> login(String email, String password) async {
     try {
       _setLoading(true);
@@ -61,12 +65,26 @@ class AuthService extends ChangeNotifier {
     }
   }
 
-  Future<bool> register(String email, String password, String fullName, String username) async {
+  Future<bool> register(
+    String email,
+    String password,
+    String fullName,
+    String username, {
+    String role = 'tourist',
+    String? phone,
+  }) async {
     try {
       _setLoading(true);
       _clearError();
       
-      final response = await ApiService().register(email, password, fullName, username);
+      final response = await ApiService().register(
+        email,
+        password,
+        fullName,
+        username,
+        role: role,
+        phone: phone,
+      );
       
       if (response.statusCode == 201) {
         _currentUser = User.fromJson(response.data['user']);

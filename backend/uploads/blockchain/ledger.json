@@ -1,0 +1,26 @@
+[
+  {
+    "oeuvre_id": 2,
+    "token_id": "AT-CI-000002",
+    "block_number": 1000001,
+    "tx_hash": "6aa7147fe55206dd5715a2a06849308296c5d240bf8d68ee90d192479d59ddee",
+    "reference_fingerprint": "14afaef2262ca695",
+    "registered_at": "2026-03-01T05:54:14.926842+00:00"
+  },
+  {
+    "oeuvre_id": 3,
+    "token_id": "AT-CI-000003",
+    "block_number": 1000002,
+    "tx_hash": "009e0737d3eee3e16daae734831e0e42917401fac3b9e842f0ecba66b30af19d",
+    "reference_fingerprint": "890785830b0b0b24",
+    "registered_at": "2026-03-01T07:47:07.655145+00:00"
+  },
+  {
+    "oeuvre_id": 4,
+    "token_id": "AT-CI-000004",
+    "block_number": 1000003,
+    "tx_hash": "4d5411bae6af39de2a53b3d186d2aaebf7a28860bcab42d61e89559b36e24a37",
+    "reference_fingerprint": "5333b09417f1c2e3",
+    "registered_at": "2026-03-01T08:00:43.999403+00:00"
+  }
+]

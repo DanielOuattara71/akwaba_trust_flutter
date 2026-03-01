@@ -62,12 +62,17 @@ flutter pub get
 # 3. Démarrer le backend
 cd backend
 pip install -r requirements.txt
-python app_main_simple.py
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 # 4. Démarrer le frontend
 cd akwaba_trust
 flutter run -d chrome --web-port=3000
 ```
+
+### Comptes de test seedés automatiquement au premier lancement backend
+- `alex@akwaba.app` / `Password123!` (touriste)
+- `artisan@akwaba.app` / `Password123!` (artisan)
+- `admin@akwaba.app` / `Password123!` (admin)
 
 ## 📱 Fonctionnalités Frontend
 
