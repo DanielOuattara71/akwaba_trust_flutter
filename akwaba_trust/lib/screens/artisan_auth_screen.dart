@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_theme.dart';
+import '../services/auth_service.dart';
 
 // ─────────────────────────────────────────────
 // Artisan Authentication Screen
@@ -38,10 +39,39 @@ class _ArtisanAuthScreenState extends State<ArtisanAuthScreen> {
     super.dispose();
   }
 
-  void _handleAuth() {
-    // Auth automatique pour les artisans
-    print('Artisan auth - proceeding without validation');
-    widget.onAuthSuccess?.call();
+  Future<void> _handleAuth() async {
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      return;
+    }
+
+    bool ok;
+    if (_isLogin) {
+      ok = await AuthService().login(
+        _emailController.text.trim(),
+        _passwordController.text.trim(),
+      );
+    } else {
+      final username = _emailController.text.trim().split('@').first;
+      ok = await AuthService().register(
+        _emailController.text.trim(),
+        _passwordController.text.trim(),
+        _nameController.text.trim(),
+        username,
+        role: 'artisan',
+      );
+    }
+
+    if (!mounted) return;
+    if (ok) {
+      widget.onAuthSuccess?.call();
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(AuthService().errorMessage ?? 'Authentication failed'),
+      ),
+    );
   }
 
   @override
@@ -174,6 +204,9 @@ class _ArtisanAuthScreenState extends State<ArtisanAuthScreen> {
                           hint: 'Enter your email',
                           controller: _emailController,
                           icon: Icons.email,
+                          validator: (v) => (v == null || !v.contains('@'))
+                              ? 'Enter a valid email'
+                              : null,
                         ),
                         const SizedBox(height: 20),
                         
@@ -184,6 +217,9 @@ class _ArtisanAuthScreenState extends State<ArtisanAuthScreen> {
                           controller: _passwordController,
                           icon: Icons.lock,
                           isPassword: true,
+                          validator: (v) => (v == null || v.length < 8)
+                              ? 'Min 8 characters'
+                              : null,
                         ),
                         
                         const SizedBox(height: 32),
@@ -244,6 +280,7 @@ class _AuthTextField extends StatelessWidget {
   final IconData icon;
   final bool isPassword;
   final TextEditingController controller;
+  final String? Function(String?)? validator;
 
   const _AuthTextField({
     required this.label,
@@ -251,6 +288,7 @@ class _AuthTextField extends StatelessWidget {
     required this.icon,
     required this.controller,
     this.isPassword = false,
+    this.validator,
   });
 
   @override
@@ -277,6 +315,7 @@ class _AuthTextField extends StatelessWidget {
           child: TextFormField(
             controller: controller,
             obscureText: isPassword,
+            validator: validator,
             decoration: InputDecoration(
               hintText: hint,
               hintStyle: GoogleFonts.dmSans(

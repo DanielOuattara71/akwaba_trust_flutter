@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'theme/app_theme.dart';
 import 'screens/main_shell.dart';
 import 'screens/auth_screens.dart';
@@ -13,7 +12,7 @@ import 'screens/gestion_ouvrages_screen.dart';
 import 'screens/verification_screen.dart';
 import 'screens/scanner_screen.dart';
 import 'screens/interactive_map_screen.dart';
-import 'models/oral_story_model.dart';
+import 'screens/cultural_intro_screen.dart';
 import 'services/api_service.dart';
 import 'services/auth_service.dart';
 
@@ -39,7 +38,13 @@ class AkwabaTrustApp extends StatelessWidget {
       navigatorKey: rootNavigatorKey,
       initialRoute: '/',
       routes: {
-        '/': (context) => const UserTypeSelectionScreen(),
+        '/': (context) => CulturalIntroScreen(
+              onComplete: () {
+                rootNavigatorKey.currentState
+                    ?.pushReplacementNamed('/user_type');
+              },
+            ),
+        '/user_type': (context) => const UserTypeSelectionScreen(),
         '/onboarding': (context) => OnboardingDiscoverScreen(
               onBeginJourney: () {
                 Navigator.pushReplacementNamed(context, '/main');
@@ -67,28 +72,9 @@ class AkwabaTrustApp extends StatelessWidget {
         '/scanner': (context) => const ScannerScreen(),
         '/interactive_map': (context) => const InteractiveMapScreen(),
         '/verification': (context) => const VerificationScreen(),
-        '/oral_story': (context) => OralHeritagePlayerScreen(
-              story: _createMockStory(),
-            ),
+        '/oral_story': (context) => const OralHeritagePlayerScreen(),
         '/artifact_detail': (context) => const ArtifactDetailsScreen(),
       },
-    );
-  }
-
-  // Méthode pour créer une story mock
-  OralStoryModel _createMockStory() {
-    return const OralStoryModel(
-      id: '1',
-      title: 'La Prophétie des Tisserands',
-      storytellerName: 'Mamadou Konaté',
-      storytellerSubtitle: 'Griot traditionnel',
-      storytellerImageUrl: 'assets/images/storyteller.jpg',
-      locationImageUrl: 'assets/images/location.jpg',
-      totalDuration: Duration(minutes: 15),
-      currentPosition: Duration.zero,
-      tokenCost: 5.0,
-      availableLanguages: ['Français', 'Anglais', 'Bambara'],
-      selectedLanguage: 'Français',
     );
   }
 }

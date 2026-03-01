@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Akwaba Ministry Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="bg-orb orb-a"></div>
+    <div class="bg-orb orb-b"></div>
+
+    <main class="page">
+      <section id="login-view" class="card login-card">
+        <h1>Ministry Dashboard</h1>
+        <p>Gestion nationale des œuvres certifiées et des preuves blockchain.</p>
+        <form id="login-form" class="grid">
+          <label>
+            Email admin
+            <input type="email" id="email" required value="admin@akwaba.app" />
+          </label>
+          <label>
+            Mot de passe
+            <input type="password" id="password" required value="Password123!" />
+          </label>
+          <button type="submit">Se connecter</button>
+        </form>
+        <small id="login-error" class="error"></small>
+      </section>
+
+      <section id="dashboard-view" class="hidden">
+        <header class="topbar card">
+          <div>
+            <h2>Akwaba Trust • Ministère</h2>
+            <p id="session-info">Session active</p>
+          </div>
+          <div class="top-actions">
+            <button id="chart-btn" class="secondary">Graphique KPI</button>
+            <button id="refresh-btn" class="secondary">Actualiser</button>
+            <button id="logout-btn" class="danger">Déconnexion</button>
+          </div>
+        </header>
+
+        <section id="chart-panel" class="card hidden">
+          <div class="section-head">
+            <h3>Visualisation des indicateurs</h3>
+            <button id="chart-close-btn" class="secondary">Fermer</button>
+          </div>
+          <div id="kpi-chart" class="kpi-chart"></div>
+        </section>
+
+        <section class="kpis">
+          <article class="card kpi"><h3>Œuvres</h3><strong id="kpi-oeuvres">0</strong></article>
+          <article class="card kpi"><h3>Certifiées</h3><strong id="kpi-certified">0</strong></article>
+          <article class="card kpi"><h3>Références angles</h3><strong id="kpi-refs">0</strong></article>
+          <article class="card kpi"><h3>Scans (30j)</h3><strong id="kpi-scans">0</strong></article>
+          <article class="card kpi"><h3>Vérifiés</h3><strong id="kpi-verified">0</strong></article>
+          <article class="card kpi"><h3>Rejetés</h3><strong id="kpi-rejected">0</strong></article>
+        </section>
+
+        <section class="layout">
+          <article class="card">
+            <div class="section-head">
+              <h3>Créer une œuvre certifiée</h3>
+            </div>
+            <form id="create-form" class="grid two">
+              <label>Titre<input required id="c-title" /></label>
+              <label>Catégorie
+                <select id="c-category">
+                  <option value="historical">historical</option>
+                  <option value="cultural">cultural</option>
+                  <option value="artisanal">artisanal</option>
+                  <option value="natural">natural</option>
+                </select>
+              </label>
+              <label class="span-2">Description<textarea id="c-description" required></textarea></label>
+              <label>Matériaux<input id="c-materials" /></label>
+              <label>Dimensions<input id="c-dimensions" /></label>
+              <label>Poids<input id="c-weight" type="number" step="0.01" /></label>
+              <label>Prix<input id="c-price" type="number" step="0.01" /></label>
+              <label class="span-2">Image principale<input id="c-image" type="file" accept="image/*" /></label>
+              <button type="submit" class="span-2">Enregistrer l’œuvre</button>
+            </form>
+            <small id="create-status"></small>
+          </article>
+
+          <article class="card">
+            <div class="section-head">
+              <h3>Uploader des angles de référence</h3>
+            </div>
+            <form id="ref-form" class="grid">
+              <label>Œuvre
+                <select id="r-oeuvre"></select>
+              </label>
+              <label>Angle (ex: face/profile/détail)
+                <input id="r-angle" placeholder="face" />
+              </label>
+              <label>Image angle<input type="file" id="r-file" accept="image/*" required /></label>
+              <button type="submit">Ajouter la référence</button>
+            </form>
+            <small id="ref-status"></small>
+          </article>
+        </section>
+
+        <section class="layout">
+          <article class="card">
+            <div class="section-head">
+              <h3>Catalogue national des œuvres</h3>
+              <button id="reload-oeuvres" class="secondary">Recharger</button>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th><th>Titre</th><th>Catégorie</th><th>Références</th>
+                </tr>
+              </thead>
+              <tbody id="oeuvres-body"></tbody>
+            </table>
+          </article>
+
+          <article class="card">
+            <div class="section-head">
+              <h3>Top œuvres scannées</h3>
+            </div>
+            <ul id="top-oeuvres" class="list"></ul>
+            <h4>Événements récents</h4>
+            <ul id="recent-events" class="list compact"></ul>
+          </article>
+        </section>
+      </section>
+    </main>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

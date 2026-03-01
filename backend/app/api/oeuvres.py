@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
 from sqlalchemy.orm import Session
-from typing import List
+from typing import List, Optional
 from ..database import get_db
 from ..services.verification_service import OeuvreService, VerificationService
 from ..services.token_service import TokenService
@@ -13,7 +13,7 @@ from ..schemas import (
     PaginatedResponse
 )
 from .auth import get_current_user
-from ..models import User
+from ..models import User, UserRole
 
 router = APIRouter(prefix="/oeuvres", tags=["oeuvres"])
 
@@ -24,7 +24,7 @@ async def create_oeuvre(
     current_user: User = Depends(get_current_user)
 ):
     """Créer une nouvelle œuvre (artisan uniquement)"""
-    if current_user.role != "artisan":
+    if current_user.role != UserRole.ARTISAN:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only artisans can create oeuvres"
@@ -96,7 +96,7 @@ async def update_oeuvre(
         )
     
     # Vérifier que l'utilisateur est l'artisan ou un admin
-    if updated_oeuvre.artisan_id != current_user.id and current_user.role != "admin":
+    if updated_oeuvre.artisan_id != current_user.id and current_user.role != UserRole.ADMIN:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Not authorized to update this oeuvre"
@@ -120,7 +120,7 @@ async def delete_oeuvre(
         )
     
     # Vérifier que l'utilisateur est l'artisan ou un admin
-    if oeuvre.artisan_id != current_user.id and current_user.role != "admin":
+    if oeuvre.artisan_id != current_user.id and current_user.role != UserRole.ADMIN:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Not authorized to delete this oeuvre"
@@ -212,7 +212,7 @@ async def upload_oeuvre_image(
             detail="Oeuvre not found"
         )
     
-    if oeuvre.artisan_id != current_user.id and current_user.role != "admin":
+    if oeuvre.artisan_id != current_user.id and current_user.role != UserRole.ADMIN:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Not authorized to upload image for this oeuvre"

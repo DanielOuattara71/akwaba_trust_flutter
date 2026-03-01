@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_theme.dart';
+import '../services/api_service.dart';
 
 // ─────────────────────────────────────────────
 // Model for interest categories
@@ -74,6 +75,16 @@ class _OnboardingDiscoverScreenState extends State<OnboardingDiscoverScreen> {
         }
       }
     });
+  }
+
+  Future<void> _handleBeginJourney() async {
+    final selected = _interests.where((i) => i.isSelected).map((i) => i.id).toList();
+    try {
+      await ApiService().saveUserInterests(selected);
+    } catch (_) {
+      // Ignore here: user can continue even if interests sync fails.
+    }
+    widget.onBeginJourney?.call();
   }
 
   @override
@@ -174,7 +185,7 @@ class _OnboardingDiscoverScreenState extends State<OnboardingDiscoverScreen> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: _BeginJourneyButton(
-                  onTap: widget.onBeginJourney,
+                  onTap: _handleBeginJourney,
                 ),
               ),
 
@@ -313,7 +324,7 @@ class _HeroImageCard extends StatelessWidget {
             children: [
               // Image
               Image.network(
-                'https://images.unsplash.com/photo-1582483648646-6b9d4060a40f?w=800',
+                'https://images.unsplash.com/photo-1452378174528-3090a4bba7b2?auto=format&fit=crop&w=1200&q=80',
                 fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => Container(
                   color: const Color(0xFF2A6B5E),

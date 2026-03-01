@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_theme.dart';
+import '../services/auth_service.dart';
+
+const String _pontAlassaneOuattaraBackgroundUrl =
+    'https://images.unsplash.com/photo-1514214246283-d427a95c5d2f?auto=format&fit=crop&w=1800&q=80';
 
 // ─────────────────────────────────────────────
 // Shared auth widgets
@@ -335,22 +339,52 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _handleLogin() {
-    // Login automatique sans validation - cliquez pour continuer
-    print('Login clicked - proceeding without credentials');
-    widget.onLoginSuccess?.call();
+  Future<void> _handleLogin() async {
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      return;
+    }
+    final ok = await AuthService().login(
+      _emailController.text.trim(),
+      _passwordController.text.trim(),
+    );
+    if (!mounted) return;
+    if (ok) {
+      widget.onLoginSuccess?.call();
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(AuthService().errorMessage ?? 'Login failed'),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          child: Column(
-            children: [
-              const SizedBox(height: 32),
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: Image.network(
+              _pontAlassaneOuattaraBackgroundUrl,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Container(
+                color: const Color(0xFF2D3A42),
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: Container(
+              color: Colors.black.withValues(alpha: 0.42),
+            ),
+          ),
+          SafeArea(
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: Column(
+                children: [
+                  const SizedBox(height: 32),
 
               // ── White card ──
               Padding(
@@ -454,8 +488,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           prefixIcon: Icons.lock_outline_rounded,
                           controller: _passwordController,
                           isPassword: true,
-                          validator: (v) => (v == null || v.length < 6)
-                              ? 'Min 6 characters'
+                          validator: (v) => (v == null || v.length < 8)
+                              ? 'Min 8 characters'
                               : null,
                         ),
 
@@ -503,15 +537,17 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
 
-              const SizedBox(height: 24),
+                  const SizedBox(height: 24),
 
-              // Footer
-              _AuthFooter(),
+                  // Footer
+                  _AuthFooter(),
 
-              const SizedBox(height: 16),
-            ],
+                  const SizedBox(height: 16),
+                ],
+              ),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -544,9 +580,26 @@ class _SignUpScreenState extends State<SignUpScreen> {
     super.dispose();
   }
 
-  void _handleSignUp() {
+  Future<void> _handleSignUp() async {
     if (_formKey.currentState?.validate() ?? false) {
-      widget.onSignUpSuccess?.call();
+      final username = _emailController.text.trim().split('@').first;
+      final ok = await AuthService().register(
+        _emailController.text.trim(),
+        _passwordController.text.trim(),
+        _nameController.text.trim(),
+        username,
+        role: 'tourist',
+      );
+      if (!mounted) return;
+      if (ok) {
+        widget.onSignUpSuccess?.call();
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AuthService().errorMessage ?? 'Registration failed'),
+        ),
+      );
     }
   }
 
@@ -556,6 +609,20 @@ class _SignUpScreenState extends State<SignUpScreen> {
       backgroundColor: AppColors.background,
       body: Stack(
         children: [
+          Positioned.fill(
+            child: Image.network(
+              _pontAlassaneOuattaraBackgroundUrl,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Container(
+                color: const Color(0xFF2D3A42),
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: Container(
+              color: Colors.black.withValues(alpha: 0.38),
+            ),
+          ),
           // Background decorative diamond pattern
           Positioned.fill(
             child: CustomPaint(painter: _DiamondPatternPainter()),
@@ -653,8 +720,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       prefixIcon: Icons.lock_outline_rounded,
                       controller: _passwordController,
                       isPassword: true,
-                      validator: (v) => (v == null || v.length < 6)
-                          ? 'Min 6 characters'
+                      validator: (v) => (v == null || v.length < 8)
+                          ? 'Min 8 characters'
                           : null,
                     ),
 

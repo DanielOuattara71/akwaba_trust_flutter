@@ -1,8 +1,13 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
 import '../theme/app_theme.dart';
+import '../services/api_service.dart';
+import '../services/auth_service.dart';
 
 // ─────────────────────────────────────────────
 // Explore Screen with Interactive Map
@@ -19,49 +24,37 @@ class _ExploreScreenState extends State<ExploreScreen> {
   final LatLng _initialPosition = const LatLng(5.3600, -4.0083);
   final MapController _mapController = MapController();
   
-  // Liste des artisans avec leurs positions
-  final List<ArtisanLocation> _artisans = [
-    ArtisanLocation(
-      id: '1',
-      name: 'Atelier de Poterie Traditionnelle',
-      position: const LatLng(5.3600, -4.0083),
-      category: 'Pottery',
-      rating: 4.8,
-      image: 'https://picsum.photos/seed/pottery/100/100.jpg',
-    ),
-    ArtisanLocation(
-      id: '2',
-      name: 'Sculpteur sur Bois',
-      position: const LatLng(5.3700, -4.0200),
-      category: 'Woodworking',
-      rating: 4.9,
-      image: 'https://picsum.photos/seed/wood/100/100.jpg',
-    ),
-    ArtisanLocation(
-      id: '3',
-      name: 'Tisserand de Kente',
-      position: const LatLng(5.3500, -4.0100),
-      category: 'Textile',
-      rating: 4.7,
-      image: 'https://picsum.photos/seed/textile/100/100.jpg',
-    ),
-    ArtisanLocation(
-      id: '4',
-      name: 'Artisan Bijoutier',
-      position: const LatLng(5.3650, -4.0150),
-      category: 'Jewelry',
-      rating: 4.6,
-      image: 'https://picsum.photos/seed/jewelry/100/100.jpg',
-    ),
-    ArtisanLocation(
-      id: '5',
-      name: 'Peintre Traditionnel',
-      position: const LatLng(5.3550, -4.0050),
-      category: 'Painting',
-      rating: 4.9,
-      image: 'https://picsum.photos/seed/painting/100/100.jpg',
-    ),
-  ];
+  late Future<List<ArtisanLocation>> _artisansFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _artisansFuture = _loadArtisans();
+  }
+
+  Future<List<ArtisanLocation>> _loadArtisans() async {
+    try {
+      final response = await ApiService().getExploreArtisans();
+      final items = List<Map<String, dynamic>>.from(response.data['items'] ?? []);
+      return items
+          .map(
+            (item) => ArtisanLocation(
+              id: item['id'].toString(),
+              name: item['name'] ?? 'Artisan',
+              position: LatLng(
+                (item['lat'] as num).toDouble(),
+                (item['lng'] as num).toDouble(),
+              ),
+              category: item['category'] ?? 'Craft',
+              rating: ((item['rating'] ?? 4.5) as num).toDouble(),
+              image: item['image'] ?? '',
+            ),
+          )
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -108,33 +101,38 @@ class _ExploreScreenState extends State<ExploreScreen> {
         
         // Carte
         Expanded(
-          child: ClipRRect(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-            child: FlutterMap(
-              mapController: _mapController,
-              options: MapOptions(
-                initialCenter: _initialPosition,
-                initialZoom: 13.0,
-                minZoom: 10.0,
-                maxZoom: 18.0,
-                onTap: (tapPosition, point) {
-                  _showLocationDetails(point);
-                },
-              ),
-              children: [
-                // Tile layer (OpenStreetMap)
-                TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'com.example.akwaba_trust',
-                  maxZoom: 19,
+          child: FutureBuilder<List<ArtisanLocation>>(
+            future: _artisansFuture,
+            builder: (context, snapshot) {
+              final artisans = snapshot.data ?? [];
+              return ClipRRect(
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+                child: FlutterMap(
+                  mapController: _mapController,
+                  options: MapOptions(
+                    initialCenter: _initialPosition,
+                    initialZoom: 13.0,
+                    minZoom: 10.0,
+                    maxZoom: 18.0,
+                    onTap: (tapPosition, point) {
+                      _showLocationDetails(point);
+                    },
+                  ),
+                  children: [
+                    // Tile layer (OpenStreetMap)
+                    TileLayer(
+                      urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                      userAgentPackageName: 'com.example.akwaba_trust',
+                      maxZoom: 19,
+                    ),
+                    // Markers layer
+                    MarkerLayer(
+                      markers: artisans.map((artisan) => _buildMarker(artisan)).toList(),
+                    ),
+                  ],
                 ),
-                
-                // Markers layer
-                MarkerLayer(
-                  markers: _artisans.map((artisan) => _buildMarker(artisan)).toList(),
-                ),
-              ],
-            ),
+              );
+            },
           ),
         ),
       ],
@@ -438,36 +436,305 @@ class SavedScreen extends StatelessWidget {
 // ─────────────────────────────────────────────
 // Profile Screen (placeholder)
 // ─────────────────────────────────────────────
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
   @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  final _api = ApiService();
+  final _picker = ImagePicker();
+  final _nameCtrl = TextEditingController();
+  final _usernameCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController();
+  bool _loading = true;
+  bool _saving = false;
+  bool _showPhoneField = false;
+  String _email = '';
+  String? _avatarUrl;
+  Uint8List? _avatarBytes;
+  String? _avatarFilename;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _usernameCtrl.dispose();
+    _phoneCtrl.dispose();
+    _emailCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadProfile() async {
+    setState(() => _loading = true);
+    try {
+      final me = await ApiService().getCurrentUser();
+      final data = Map<String, dynamic>.from(me.data);
+      _nameCtrl.text = (data['full_name'] ?? '').toString();
+      _usernameCtrl.text = (data['username'] ?? '').toString();
+      _email = (data['email'] ?? '').toString();
+      _emailCtrl.text = _email;
+      final phone = (data['phone'] ?? '').toString();
+      _phoneCtrl.text = phone;
+      _showPhoneField = phone.trim().isNotEmpty;
+      _avatarUrl = ApiService.resolvePublicUrl(data['avatar_url']?.toString());
+    } catch (_) {
+      final user = AuthService().currentUser;
+      if (user != null) {
+        _nameCtrl.text = user.full_name;
+        _usernameCtrl.text = user.username;
+        _email = user.email;
+        _emailCtrl.text = _email;
+        final phone = user.phone ?? '';
+        _phoneCtrl.text = phone;
+        _showPhoneField = phone.trim().isNotEmpty;
+        _avatarUrl = ApiService.resolvePublicUrl(user.avatar_url);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _loading = false);
+      }
+    }
+  }
+
+  Future<void> _pickAvatar() async {
+    final file = await _picker.pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1200,
+      imageQuality: 88,
+    );
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    if (!mounted) return;
+    setState(() {
+      _avatarBytes = bytes;
+      _avatarFilename = file.name;
+    });
+  }
+
+  Future<void> _saveProfile() async {
+    if (_nameCtrl.text.trim().isEmpty || _usernameCtrl.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Nom et username sont obligatoires.')),
+      );
+      return;
+    }
+
+    setState(() => _saving = true);
+    try {
+      final response = await _api.updateProfile(
+        fullName: _nameCtrl.text.trim(),
+        username: _usernameCtrl.text.trim(),
+        phone: (_showPhoneField && _phoneCtrl.text.trim().isNotEmpty) ? _phoneCtrl.text.trim() : null,
+        avatarBytes: _avatarBytes,
+        avatarFilename: _avatarFilename,
+      );
+      final data = Map<String, dynamic>.from(response.data ?? {});
+      _avatarUrl = ApiService.resolvePublicUrl(data['avatar_url']?.toString());
+      _avatarBytes = null;
+      _avatarFilename = null;
+      await AuthService().refreshCurrentUser();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profil mis à jour avec succès.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _saving = false);
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Center(
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    final role = (AuthService().currentUser?.role ?? 'member').toUpperCase();
+    ImageProvider<Object>? avatarProvider;
+    if (_avatarBytes != null) {
+      avatarProvider = MemoryImage(_avatarBytes!);
+    } else if (_avatarUrl != null && _avatarUrl!.isNotEmpty) {
+      avatarProvider = NetworkImage(_avatarUrl!);
+    }
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(18),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          CircleAvatar(
-            radius: 48,
-            backgroundColor: AppColors.primary.withOpacity(0.1),
-            child: Icon(Icons.person_outline_rounded,
-                size: 48, color: AppColors.primary),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Alex',
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              color: AppColors.textPrimary,
+          Center(
+            child: Stack(
+              children: [
+                CircleAvatar(
+                  radius: 52,
+                  backgroundColor: AppColors.primary.withOpacity(0.1),
+                  backgroundImage: avatarProvider,
+                  child: (_avatarBytes == null && (_avatarUrl == null || _avatarUrl!.isEmpty))
+                      ? const Icon(Icons.person_outline_rounded, size: 48, color: AppColors.primary)
+                      : null,
+                ),
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: InkWell(
+                    onTap: _pickAvatar,
+                    borderRadius: BorderRadius.circular(20),
+                    child: Container(
+                      decoration: const BoxDecoration(
+                        color: AppColors.primary,
+                        shape: BoxShape.circle,
+                      ),
+                      padding: const EdgeInsets.all(8),
+                      child: const Icon(Icons.photo_camera_outlined, color: Colors.white, size: 16),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            'Akwaba Trust Member',
-            style: TextStyle(color: AppColors.textMuted),
+          const SizedBox(height: 10),
+          Center(
+            child: Text(
+              'Rôle: $role',
+              style: const TextStyle(color: AppColors.textMuted),
+            ),
+          ),
+          const SizedBox(height: 20),
+          _ProfileField(
+            label: 'Nom complet',
+            controller: _nameCtrl,
+            icon: Icons.badge_outlined,
+          ),
+          const SizedBox(height: 12),
+          _ProfileField(
+            label: 'Username',
+            controller: _usernameCtrl,
+            icon: Icons.alternate_email,
+          ),
+          const SizedBox(height: 12),
+          _ProfileField(
+            label: 'Email',
+            controller: _emailCtrl,
+            icon: Icons.email_outlined,
+            enabled: false,
+          ),
+          const SizedBox(height: 12),
+          if (_showPhoneField)
+            _ProfileField(
+              label: 'Téléphone',
+              controller: _phoneCtrl,
+              icon: Icons.phone_outlined,
+              keyboardType: TextInputType.phone,
+            )
+          else
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () {
+                  setState(() => _showPhoneField = true);
+                },
+                icon: const Icon(Icons.add_call, size: 18),
+                label: const Text('Ajouter un téléphone'),
+              ),
+            ),
+          if (_showPhoneField)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () {
+                  setState(() {
+                    _phoneCtrl.clear();
+                    _showPhoneField = false;
+                  });
+                },
+                child: const Text('Retirer téléphone'),
+              ),
+            ),
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'Email et username viennent de ton inscription.',
+              style: GoogleFonts.montserrat(
+                fontSize: 11,
+                color: AppColors.textMuted,
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: _saving ? null : _saveProfile,
+              icon: _saving
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    )
+                  : const Icon(Icons.save_outlined),
+              label: Text(
+                _saving ? 'Enregistrement...' : 'Enregistrer les modifications',
+                style: GoogleFonts.montserrat(fontWeight: FontWeight.w600),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ProfileField extends StatelessWidget {
+  final String label;
+  final TextEditingController controller;
+  final IconData icon;
+  final TextInputType? keyboardType;
+  final bool enabled;
+
+  const _ProfileField({
+    required this.label,
+    required this.controller,
+    required this.icon,
+    this.keyboardType,
+    this.enabled = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      enabled: enabled,
+      keyboardType: keyboardType,
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon, color: AppColors.textMuted),
+        filled: true,
+        fillColor: Colors.white,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide.none,
+        ),
       ),
     );
   }

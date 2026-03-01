@@ -14,7 +14,7 @@ from ..schemas import (
     Category
 )
 from .auth import get_current_user
-from ..models import User
+from ..models import User, UserRole
 
 router = APIRouter(prefix="/destinations", tags=["destinations"])
 
@@ -60,6 +60,16 @@ async def get_featured_destinations(
     destinations = DestinationService.get_featured_destinations(db, limit)
     return destinations
 
+@router.get("/favorites/me", response_model=List[DestinationResponse])
+async def get_my_favorites(
+    skip: int = 0,
+    limit: int = 100,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Récupérer les destinations favorites de l'utilisateur connecté"""
+    return DestinationService.get_user_favorites(db, current_user.id, skip=skip, limit=limit)
+
 @router.get("/region/{region}", response_model=List[DestinationResponse])
 async def get_destinations_by_region(
     region: str,
@@ -93,6 +103,30 @@ async def get_destination(destination_id: int, db: Session = Depends(get_db)):
         )
     return destination
 
+@router.post("/{destination_id}/favorite")
+async def add_destination_favorite(
+    destination_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    destination = DestinationService.get_destination(db, destination_id)
+    if not destination or not destination.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Destination not found",
+        )
+    DestinationService.add_favorite(db, current_user.id, destination_id)
+    return {"is_favorite": True, "destination_id": destination_id}
+
+@router.delete("/{destination_id}/favorite")
+async def remove_destination_favorite(
+    destination_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    removed = DestinationService.remove_favorite(db, current_user.id, destination_id)
+    return {"is_favorite": False, "destination_id": destination_id, "removed": removed}
+
 @router.put("/{destination_id}", response_model=DestinationResponse)
 async def update_destination(
     destination_id: int,
@@ -109,7 +143,7 @@ async def update_destination(
         )
     
     # Vérifier que l'utilisateur est le propriétaire ou un admin
-    if updated_destination.owner_id != current_user.id and current_user.role != "admin":
+    if updated_destination.owner_id != current_user.id and current_user.role != UserRole.ADMIN:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Not authorized to update this destination"
@@ -133,7 +167,7 @@ async def delete_destination(
         )
     
     # Vérifier que l'utilisateur est le propriétaire ou un admin
-    if destination.owner_id != current_user.id and current_user.role != "admin":
+    if destination.owner_id != current_user.id and current_user.role != UserRole.ADMIN:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Not authorized to delete this destination"
@@ -232,7 +266,7 @@ async def upload_destination_image(
             detail="Destination not found"
         )
     
-    if destination.owner_id != current_user.id and current_user.role != "admin":
+    if destination.owner_id != current_user.id and current_user.role != UserRole.ADMIN:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Not authorized to upload image for this destination"

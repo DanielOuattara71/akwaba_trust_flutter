@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_theme.dart';
+import '../services/api_service.dart';
 
 class InteractiveMapScreen extends StatefulWidget {
   const InteractiveMapScreen({super.key});
@@ -16,33 +17,14 @@ class _InteractiveMapScreenState extends State<InteractiveMapScreen> {
   final LatLng _initialPosition = const LatLng(5.3600, -4.0083);
   final MapController _mapController = MapController();
 
-  // Liste des artisans avec leurs positions
-  final List<ArtisanLocation> _artisans = [
-    ArtisanLocation(
-      id: '1',
-      name: 'Atelier de Poterie Traditionnelle',
-      position: const LatLng(5.3600, -4.0083),
-      category: 'Pottery',
-      rating: 4.8,
-      image: 'https://picsum.photos/seed/pottery/100/100.jpg',
-    ),
-    ArtisanLocation(
-      id: '2',
-      name: 'Sculpteur sur Bois',
-      position: const LatLng(5.3700, -4.0200),
-      category: 'Woodworking',
-      rating: 4.9,
-      image: 'https://picsum.photos/seed/wood/100/100.jpg',
-    ),
-    ArtisanLocation(
-      id: '3',
-      name: 'Tisserand de Kente',
-      position: const LatLng(5.3500, -4.0100),
-      category: 'Textile',
-      rating: 4.7,
-      image: 'https://picsum.photos/seed/textile/100/100.jpg',
-    ),
-  ];
+  // Liste des artisans chargée depuis l'API
+  final List<ArtisanLocation> _artisans = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshArtisans();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -492,19 +474,28 @@ class _InteractiveMapScreenState extends State<InteractiveMapScreen> {
   }
 
   void _refreshArtisans() {
-    setState(() {
-      // Simuler le rafraîchissement des données
+    ApiService().getExploreArtisans().then((response) {
+      final items = List<Map<String, dynamic>>.from(response.data['items'] ?? []);
+      setState(() {
+        _artisans
+          ..clear()
+          ..addAll(
+            items.map(
+              (item) => ArtisanLocation(
+                id: item['id'].toString(),
+                name: item['name'] ?? 'Artisan',
+                position: LatLng(
+                  (item['lat'] as num).toDouble(),
+                  (item['lng'] as num).toDouble(),
+                ),
+                category: item['category'] ?? 'Craft',
+                rating: ((item['rating'] ?? 4.5) as num).toDouble(),
+                image: item['image'] ?? '',
+              ),
+            ),
+          );
+      });
     });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Artisans actualisés',
-          style: GoogleFonts.montserrat(),
-        ),
-        backgroundColor: AppColors.accent,
-      ),
-    );
   }
 }
 

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import '../theme/app_theme.dart';
+import '../services/api_service.dart';
 
 import '../models/verification_result_model.dart';
 
@@ -20,20 +22,25 @@ class _VerificationScreenState extends State<VerificationScreen>
   late AnimationController _scanLineController;
   late AnimationController _pulseController;
 
-  // Mock result shown below scanner
-  final VerificationResultModel _result = const VerificationResultModel(
-    productTitle: 'Authentic Artisan\nProduct',
-    verifiedBy: 'Verified via Akwaba Trust Ledger',
-    confidenceScore: 0.89,
-    nftCertificateId: '#ATE-9921-X',
-    provenanceLabel: 'PROVENANCE',
-    provenanceValue: 'KENTE MASTER',
-    isVerified: true,
-  );
+  late Future<VerificationResultModel> _resultFuture;
+  Uint8List? _scanBytes;
+  String _scanFilename = 'scan.jpg';
+  bool _argsLoaded = false;
 
   @override
   void initState() {
     super.initState();
+    _resultFuture = Future.value(
+      const VerificationResultModel(
+        productTitle: 'Artifact',
+        verifiedBy: 'Akwaba Trust',
+        confidenceScore: 0.0,
+        nftCertificateId: '#N/A',
+        provenanceLabel: 'PROVENANCE',
+        provenanceValue: 'UNKNOWN',
+        isVerified: false,
+      ),
+    );
     _scanLineController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 2),
@@ -42,6 +49,60 @@ class _VerificationScreenState extends State<VerificationScreen>
       vsync: this,
       duration: const Duration(milliseconds: 1200),
     )..repeat(reverse: true);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_argsLoaded) return;
+    _argsLoaded = true;
+
+    final args = ModalRoute.of(context)?.settings.arguments;
+    if (args is Map<String, dynamic>) {
+      final dynamic rawBytes = args['image_bytes'];
+      if (rawBytes is Uint8List) {
+        _scanBytes = rawBytes;
+      }
+      final dynamic rawFilename = args['filename'];
+      if (rawFilename is String && rawFilename.trim().isNotEmpty) {
+        _scanFilename = rawFilename.trim();
+      }
+    }
+
+    setState(() {
+      _resultFuture = _loadVerificationResult();
+    });
+  }
+
+  Future<VerificationResultModel> _loadVerificationResult() async {
+    try {
+      final response = _scanBytes != null
+          ? await ApiService().scanAndVerifyArtwork(
+              imageBytes: _scanBytes!,
+              filename: _scanFilename,
+            )
+          : await ApiService().getVerificationPreview();
+      final data = Map<String, dynamic>.from(response.data);
+      return VerificationResultModel(
+        productTitle: data['productTitle'] ?? 'Objet d’art',
+        verifiedBy: data['verifiedBy'] ?? 'Akwaba Trust',
+        confidenceScore: ((data['confidenceScore'] ?? 0.8) as num).toDouble(),
+        nftCertificateId: data['nftCertificateId'] ?? '#N/A',
+        provenanceLabel: data['provenanceLabel'] ?? 'PROVENANCE',
+        provenanceValue: data['provenanceValue'] ?? 'UNKNOWN',
+        isVerified: data['isVerified'] == true,
+      );
+    } catch (_) {
+      return const VerificationResultModel(
+        productTitle: 'Artifact',
+        verifiedBy: 'Akwaba Trust',
+        confidenceScore: 0.8,
+        nftCertificateId: '#N/A',
+        provenanceLabel: 'PROVENANCE',
+        provenanceValue: 'UNKNOWN',
+        isVerified: false,
+      );
+    }
   }
 
   @override
@@ -65,7 +126,7 @@ class _VerificationScreenState extends State<VerificationScreen>
             // ── Artwork Image ──
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: _ArtworkImage(),
+              child: _ArtworkImage(scanBytes: _scanBytes),
             ),
 
             const SizedBox(height: 24),
@@ -73,7 +134,26 @@ class _VerificationScreenState extends State<VerificationScreen>
             // ── Blockchain Information ──
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: _BlockchainInfoCard(result: _result),
+              child: FutureBuilder<VerificationResultModel>(
+                future: _resultFuture,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  return _BlockchainInfoCard(
+                    result: snapshot.data ??
+                        const VerificationResultModel(
+                          productTitle: 'Artifact',
+                          verifiedBy: 'Akwaba Trust',
+                          confidenceScore: 0.8,
+                          nftCertificateId: '#N/A',
+                          provenanceLabel: 'PROVENANCE',
+                          provenanceValue: 'UNKNOWN',
+                          isVerified: false,
+                        ),
+                  );
+                },
+              ),
             ),
 
             const SizedBox(height: 40),
@@ -132,6 +212,10 @@ class _VerificationAppBar extends StatelessWidget
 // Artwork Image Widget
 // ─────────────────────────────────────────────
 class _ArtworkImage extends StatelessWidget {
+  final Uint8List? scanBytes;
+
+  const _ArtworkImage({this.scanBytes});
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -149,57 +233,66 @@ class _ArtworkImage extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [AppColors.culturalHeritage, AppColors.culturalHeritage.withValues(alpha: 0.8)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-          ),
-          child: Stack(
-            children: [
-              // Placeholder for artwork image
-              Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
+        child: scanBytes != null
+            ? Image.memory(
+                scanBytes!,
+                fit: BoxFit.cover,
+                width: double.infinity,
+                height: double.infinity,
+              )
+            : Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      AppColors.culturalHeritage,
+                      AppColors.culturalHeritage.withValues(alpha: 0.8)
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                ),
+                child: Stack(
                   children: [
-                    Container(
-                      width: 80,
-                      height: 80,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(40),
-                      ),
-                      child: const Icon(
-                        Icons.image,
-                        color: Colors.white,
-                        size: 40,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Artwork Image',
-                      style: GoogleFonts.dmSans(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Stored on Blockchain',
-                      style: GoogleFonts.dmSans(
-                        fontSize: 12,
-                        color: Colors.white.withValues(alpha: 0.8),
+                    Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 80,
+                            height: 80,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(40),
+                            ),
+                            child: const Icon(
+                              Icons.image,
+                              color: Colors.white,
+                              size: 40,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'Artwork Image',
+                            style: GoogleFonts.dmSans(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Stored on Blockchain',
+                            style: GoogleFonts.dmSans(
+                              fontSize: 12,
+                              color: Colors.white.withValues(alpha: 0.8),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
               ),
-            ],
-          ),
-        ),
       ),
     );
   }

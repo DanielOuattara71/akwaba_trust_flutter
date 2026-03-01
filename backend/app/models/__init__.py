@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, Float, Text, ForeignKey, Enum
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, Float, Text, ForeignKey, Enum, UniqueConstraint
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from ..database import Base
@@ -46,6 +46,9 @@ class User(Base):
     oeuvres = relationship("Oeuvre", back_populates="artisan")
     transactions = relationship("TokenTransaction", back_populates="user")
     verifications = relationship("Verification", back_populates="user")
+    interests = relationship("UserInterest", back_populates="user")
+    events = relationship("UserEvent", back_populates="user")
+    favorite_destinations = relationship("DestinationFavorite", back_populates="user", cascade="all, delete-orphan")
 
 class Destination(Base):
     __tablename__ = "destinations"
@@ -73,6 +76,20 @@ class Destination(Base):
     owner = relationship("User", back_populates="destinations")
     reviews = relationship("Review", back_populates="destination")
     verifications = relationship("Verification", back_populates="destination")
+    favorites = relationship("DestinationFavorite", back_populates="destination", cascade="all, delete-orphan")
+
+
+class DestinationFavorite(Base):
+    __tablename__ = "destination_favorites"
+    __table_args__ = (UniqueConstraint("user_id", "destination_id", name="uq_user_destination_favorite"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    destination_id = Column(Integer, ForeignKey("destinations.id"), nullable=False, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+    user = relationship("User", back_populates="favorite_destinations")
+    destination = relationship("Destination", back_populates="favorites")
 
 class Artisan(Base):
     __tablename__ = "artisans"
@@ -93,7 +110,6 @@ class Artisan(Base):
     
     # Relations
     user = relationship("User")
-    oeuvres = relationship("Oeuvre", back_populates="artisan_info")
 
 class Oeuvre(Base):
     __tablename__ = "oeuvres"
@@ -117,8 +133,22 @@ class Oeuvre(Base):
     
     # Relations
     artisan = relationship("User", back_populates="oeuvres")
-    artisan_info = relationship("Artisan", back_populates="oeuvres")
     verifications = relationship("Verification", back_populates="oeuvre")
+    reference_images = relationship("OeuvreReferenceImage", back_populates="oeuvre")
+
+
+class OeuvreReferenceImage(Base):
+    __tablename__ = "oeuvre_reference_images"
+
+    id = Column(Integer, primary_key=True, index=True)
+    oeuvre_id = Column(Integer, ForeignKey("oeuvres.id"), nullable=False, index=True)
+    image_url = Column(String, nullable=False)
+    angle_label = Column(String, nullable=True)
+    fingerprint = Column(String, nullable=False, index=True)
+    embedding_json = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    oeuvre = relationship("Oeuvre", back_populates="reference_images")
 
 class Review(Base):
     __tablename__ = "reviews"
@@ -166,3 +196,30 @@ class TokenTransaction(Base):
     
     # Relations
     user = relationship("User", back_populates="transactions")
+
+
+class UserInterest(Base):
+    __tablename__ = "user_interests"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    interest_tag = Column(String, nullable=False, index=True)
+    weight = Column(Float, default=1.0, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    user = relationship("User", back_populates="interests")
+
+
+class UserEvent(Base):
+    __tablename__ = "user_events"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    entity_type = Column(String, nullable=False)  # destination, oeuvre, artisan
+    entity_id = Column(Integer, nullable=False, index=True)
+    event_type = Column(String, nullable=False, index=True)  # view, click, favorite, visit, audio_play
+    score = Column(Float, default=1.0, nullable=False)
+    metadata_json = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+    user = relationship("User", back_populates="events")

@@ -1,7 +1,7 @@
 from typing import List, Optional
 from sqlalchemy.orm import Session
-from sqlalchemy import and_, or_, desc
-from ..models import Destination, Review, User, Category
+from sqlalchemy import and_, or_, desc, func
+from ..models import Destination, Review, User, Category, DestinationFavorite, UserEvent
 from ..schemas import DestinationCreate, DestinationUpdate, ReviewCreate
 from .auth_service import AuthService
 
@@ -141,8 +141,8 @@ class DestinationService:
     @staticmethod
     def _update_destination_rating(db: Session, destination_id: int):
         """Met à jour la note moyenne d'une destination"""
-        avg_rating = db.query(Review).filter(Review.destination_id == destination_id).with_entities(
-            db.func.avg(Review.rating)
+        avg_rating = db.query(func.avg(Review.rating)).filter(
+            Review.destination_id == destination_id
         ).scalar()
         
         if avg_rating:
@@ -157,3 +157,71 @@ class DestinationService:
         return db.query(Review).filter(
             Review.destination_id == destination_id
         ).order_by(desc(Review.created_at)).offset(skip).limit(limit).all()
+
+    @staticmethod
+    def add_favorite(db: Session, user_id: int, destination_id: int) -> DestinationFavorite:
+        favorite = db.query(DestinationFavorite).filter(
+            DestinationFavorite.user_id == user_id,
+            DestinationFavorite.destination_id == destination_id,
+        ).first()
+        if favorite:
+            return favorite
+
+        favorite = DestinationFavorite(user_id=user_id, destination_id=destination_id)
+        db.add(favorite)
+        db.add(
+            UserEvent(
+                user_id=user_id,
+                entity_type="destination",
+                entity_id=destination_id,
+                event_type="favorite_add",
+                score=1.5,
+            )
+        )
+        db.commit()
+        db.refresh(favorite)
+        return favorite
+
+    @staticmethod
+    def remove_favorite(db: Session, user_id: int, destination_id: int) -> bool:
+        favorite = db.query(DestinationFavorite).filter(
+            DestinationFavorite.user_id == user_id,
+            DestinationFavorite.destination_id == destination_id,
+        ).first()
+        if not favorite:
+            return False
+        db.delete(favorite)
+        db.add(
+            UserEvent(
+                user_id=user_id,
+                entity_type="destination",
+                entity_id=destination_id,
+                event_type="favorite_remove",
+                score=0.2,
+            )
+        )
+        db.commit()
+        return True
+
+    @staticmethod
+    def get_user_favorites(db: Session, user_id: int, skip: int = 0, limit: int = 100) -> List[Destination]:
+        rows = (
+            db.query(Destination)
+            .join(DestinationFavorite, DestinationFavorite.destination_id == Destination.id)
+            .filter(
+                DestinationFavorite.user_id == user_id,
+                Destination.is_active == True,
+            )
+            .order_by(desc(DestinationFavorite.created_at))
+            .offset(skip)
+            .limit(limit)
+            .all()
+        )
+        return rows
+
+    @staticmethod
+    def is_favorite(db: Session, user_id: int, destination_id: int) -> bool:
+        return db.query(DestinationFavorite).filter(
+            DestinationFavorite.user_id == user_id,
+            DestinationFavorite.destination_id == destination_id,
+        ).first() is not None

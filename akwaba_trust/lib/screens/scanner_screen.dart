@@ -334,6 +334,7 @@ class _ScannerScreenState extends State<ScannerScreen>
       final XFile? image = await _cameraController!.takePicture();
       
       if (image != null) {
+        final imageBytes = await image.readAsBytes();
         // Simulate scan processing
         await Future.delayed(const Duration(seconds: 2));
         
@@ -350,7 +351,11 @@ class _ScannerScreenState extends State<ScannerScreen>
               Navigator.pushReplacementNamed(
                 context,
                 '/verification',
-                arguments: {'image_path': image.path},
+                arguments: {
+                  'image_path': image.path,
+                  'image_bytes': imageBytes,
+                  'filename': image.name,
+                },
               );
             }
           });
@@ -376,11 +381,16 @@ class _ScannerScreenState extends State<ScannerScreen>
       );
 
       if (image != null) {
+        final imageBytes = await image.readAsBytes();
         // Navigate to verification screen with selected image
         Navigator.pushReplacementNamed(
           context,
           '/verification',
-          arguments: {'image_path': image.path},
+          arguments: {
+            'image_path': image.path,
+            'image_bytes': imageBytes,
+            'filename': image.name,
+          },
         );
       }
     } catch (e) {
